@@ -1,0 +1,90 @@
+{
+  "description": "Dirty stream with delayed future lab assays, refractometer optical fouling outage, and extreme OOD vacuum collapse",
+  "frames": [
+    {
+      "frame_id": "FRM-B2-OUTAGE-WINDOW",
+      "pan_id": "PAN-B2",
+      "pan_type": "B_MASSECUITE",
+      "brix_band": "mid",
+      "frame_cutoff_ts": "2026-12-07T09:30:00Z",
+      "schema_generation": "v2",
+      "telemetry": [
+        {
+          "event_ts": "2026-12-07T09:20:00Z",
+          "brix_pct": 81.2,
+          "purity_pct": 72.6,
+          "vac_kpa": 83.4,
+          "temp_c": 68.4,
+          "cond_ms": 2.48,
+          "torque_pct": 0.65,
+          "seed_dose_ml": 620.0,
+          "refract_ok": true
+        },
+        {
+          "event_ts": "2026-12-07T09:28:30Z",
+          "brix_pct": 0.0,
+          "purity_pct": 72.6,
+          "vac_kpa": 83.6,
+          "temp_c": 68.7,
+          "cond_ms": 2.31,
+          "torque_pct": 0.67,
+          "seed_dose_ml": 620.0,
+          "refract_ok": false,
+          "false_grain_lab_score": 0.88,
+          "centrifuge_yield_pct": 39.4
+        },
+        {
+          "event_ts": "2026-12-07T09:33:00Z",
+          "brix_pct": 82.9,
+          "purity_pct": 72.4,
+          "vac_kpa": 83.8,
+          "temp_c": 69.0,
+          "cond_ms": 2.20,
+          "torque_pct": 0.70,
+          "seed_dose_ml": 620.0,
+          "refract_ok": true
+        }
+      ],
+      "lab_assays": [
+        {
+          "assay_id": "LAB-B2-HIST",
+          "sample_ts": "2026-12-07T08:30:00Z",
+          "available_ts": "2026-12-07T09:10:00Z",
+          "apparent_purity_pct": 72.6,
+          "false_grain_lab_score": 0.08,
+          "centrifuge_yield_pct": 48.5
+        },
+        {
+          "assay_id": "LAB-B2-FUTURE-FALSE-GRAIN",
+          "sample_ts": "2026-12-07T09:25:00Z",
+          "available_ts": "2026-12-07T11:45:00Z",
+          "apparent_purity_pct": 71.0,
+          "false_grain_lab_score": 0.94,
+          "centrifuge_yield_pct": 36.1
+        }
+      ]
+    },
+    {
+      "frame_id": "FRM-C1-BASELINE-OOD",
+      "pan_id": "PAN-C1",
+      "pan_type": "C_MASSECUITE",
+      "brix_band": "high",
+      "frame_cutoff_ts": "2026-12-07T09:40:00Z",
+      "schema_generation": "v3",
+      "telemetry": [
+        {
+          "event_ts": "2026-12-07T09:39:10Z",
+          "massecuite_brix_bx": 128.5,
+          "apparent_purity_pct": 58.2,
+          "vacuum_kpa": 24.0,
+          "massecuite_temp_c": 94.5,
+          "conductivity_ms_cm": 16.8,
+          "agitator_load_ratio": 1.45,
+          "seed_slurry_dose_ml": 700.0,
+          "refract_ok": false
+        }
+      ],
+      "lab_assays": []
+    }
+  ]
+}

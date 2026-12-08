@@ -1,0 +1,23 @@
+{
+  "contract_key": "vacuum_pan_seeding_policy",
+  "initial_version": 1,
+  "schema_generation": "v3",
+  "actor": "chief_sugar_boiler",
+  "reason": "Seed baseline vacuum pan seeding feature contract v1",
+  "supersat_metastable_zone": {
+    "hold_below": 1.12,
+    "seed_ready_min": 1.12,
+    "seed_ready_max": 1.28,
+    "dilute_above": 1.28
+  },
+  "feature_lineage": [
+    {"name": "massecuite_brix_bx", "depends_on": []},
+    {"name": "apparent_purity_pct", "depends_on": []},
+    {"name": "massecuite_temp_c", "depends_on": []},
+    {"name": "vacuum_kpa", "depends_on": []},
+    {"name": "conductivity_ms_cm", "depends_on": []},
+    {"name": "agitator_load_ratio", "depends_on": []},
+    {"name": "supersat_ratio", "depends_on": ["massecuite_brix_bx", "apparent_purity_pct", "massecuite_temp_c"]},
+    {"name": "crystal_nucleation_index", "depends_on": ["supersat_ratio", "conductivity_ms_cm", "agitator_load_ratio"]}
+  ]
+}

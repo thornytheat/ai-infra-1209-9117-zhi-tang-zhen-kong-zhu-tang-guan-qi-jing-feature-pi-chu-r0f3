@@ -1,0 +1,51 @@
+{
+  "policy_id": "sugar_pan_default_v1",
+  "schema_generation": "v3",
+  "window_seconds": 900,
+  "refractometer_bounds": {
+    "brix_min": 35.0,
+    "brix_max": 96.0,
+    "max_heartbeat_age_sec": 180
+  },
+  "pan_type_baselines": {
+    "A_MASSECUITE": {
+      "low": {"brix": 76.2, "purity": 86.5, "temp_c": 65.0, "samples": 420},
+      "mid": {"brix": 79.4, "purity": 85.8, "temp_c": 66.5, "samples": 680},
+      "high": {"brix": 82.8, "purity": 84.9, "temp_c": 68.0, "samples": 510}
+    },
+    "B_MASSECUITE": {
+      "low": {"brix": 78.0, "purity": 74.0, "temp_c": 67.0, "samples": 390},
+      "mid": {"brix": 81.5, "purity": 72.5, "temp_c": 68.5, "samples": 560},
+      "high": {"brix": 85.2, "purity": 71.2, "temp_c": 70.0, "samples": 440}
+    },
+    "C_MASSECUITE": {
+      "low": {"brix": 81.0, "purity": 61.5, "temp_c": 69.0, "samples": 310},
+      "mid": {"brix": 84.6, "purity": 59.8, "temp_c": 71.0, "samples": 480},
+      "high": {"brix": 88.4, "purity": 58.2, "temp_c": 72.5, "samples": 360}
+    },
+    "REFINERY_WHITE": {
+      "low": {"brix": 74.5, "purity": 98.2, "temp_c": 63.0, "samples": 540},
+      "mid": {"brix": 77.6, "purity": 97.9, "temp_c": 64.5, "samples": 710},
+      "high": {"brix": 80.5, "purity": 97.5, "temp_c": 66.0, "samples": 490}
+    }
+  },
+  "welford_reference_stats": {
+    "massecuite_brix_bx": {"mean": 79.8, "std": 2.4, "count": 2400},
+    "apparent_purity_pct": {"mean": 82.0, "std": 9.5, "count": 2400},
+    "vacuum_kpa": {"mean": 84.5, "std": 3.2, "count": 2400},
+    "massecuite_temp_c": {"mean": 67.2, "std": 2.1, "count": 2400},
+    "conductivity_ms_cm": {"mean": 2.35, "std": 0.65, "count": 2400},
+    "supersat_ratio": {"mean": 1.18, "std": 0.09, "count": 2400},
+    "agitator_load_ratio": {"mean": 0.62, "std": 0.14, "count": 2400}
+  },
+  "calibration": {
+    "temperature": 1.35,
+    "ood_energy_threshold": -0.45,
+    "ood_distance_threshold": 6.5
+  },
+  "drift_bins": {
+    "massecuite_brix_bx": [70.0, 74.0, 78.0, 82.0, 86.0, 92.0],
+    "supersat_ratio": [0.85, 1.02, 1.12, 1.24, 1.36, 1.60],
+    "conductivity_ms_cm": [0.4, 1.2, 2.0, 3.0, 4.5, 8.0]
+  }
+}

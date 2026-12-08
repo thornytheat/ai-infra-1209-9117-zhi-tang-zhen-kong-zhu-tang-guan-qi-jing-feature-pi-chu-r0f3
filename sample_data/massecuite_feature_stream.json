@@ -1,0 +1,103 @@
+{
+  "description": "Clean multi-generation vacuum pan seeding feature stream across A/B/Refinery pans",
+  "frames": [
+    {
+      "frame_id": "FRM-A1-20261207-0815",
+      "pan_id": "PAN-A1",
+      "pan_type": "A_MASSECUITE",
+      "brix_band": "mid",
+      "frame_cutoff_ts": "2026-12-07T08:15:00Z",
+      "schema_generation": "v1",
+      "telemetry": [
+        {
+          "event_ts": "2026-12-07T08:05:00Z",
+          "refract_index": 1.4718,
+          "sucrose_pol": 67.8,
+          "pan_vac_mmhg": 630.0,
+          "temp_f": 150.8,
+          "cond_us_cm": 2450.0,
+          "motor_amps": 42.0,
+          "rated_amps": 70.0,
+          "seed_grams": 540.0,
+          "refract_ok": true
+        },
+        {
+          "event_ts": "2026-12-07T08:10:00Z",
+          "refract_index": 1.4728,
+          "sucrose_pol": 68.1,
+          "pan_vac_mmhg": 634.0,
+          "temp_f": 151.7,
+          "cond_us_cm": 2280.0,
+          "motor_amps": 44.8,
+          "rated_amps": 70.0,
+          "seed_grams": 540.0,
+          "refract_ok": true
+        },
+        {
+          "event_ts": "2026-12-07T08:14:30Z",
+          "refract_index": 1.4736,
+          "sucrose_pol": 68.5,
+          "pan_vac_mmhg": 636.0,
+          "temp_f": 152.2,
+          "cond_us_cm": 2120.0,
+          "motor_amps": 46.9,
+          "rated_amps": 70.0,
+          "seed_grams": 560.0,
+          "refract_ok": true
+        }
+      ],
+      "lab_assays": [
+        {
+          "assay_id": "LAB-A1-0745",
+          "sample_ts": "2026-12-07T07:30:00Z",
+          "available_ts": "2026-12-07T08:02:00Z",
+          "apparent_purity_pct": 85.9,
+          "false_grain_lab_score": 0.04,
+          "centrifuge_yield_pct": 54.2
+        }
+      ]
+    },
+    {
+      "frame_id": "FRM-R1-20261207-0820",
+      "pan_id": "PAN-R1",
+      "pan_type": "REFINERY_WHITE",
+      "brix_band": "mid",
+      "frame_cutoff_ts": "2026-12-07T08:20:00Z",
+      "schema_generation": "v2",
+      "telemetry": [
+        {
+          "event_ts": "2026-12-07T08:12:00Z",
+          "brix_pct": 77.2,
+          "purity_pct": 97.9,
+          "vac_kpa": 85.2,
+          "temp_c": 64.2,
+          "cond_ms": 1.42,
+          "torque_pct": 0.58,
+          "seed_dose_ml": 480.0,
+          "refract_ok": true
+        },
+        {
+          "event_ts": "2026-12-07T08:19:20Z",
+          "brix_pct": 78.1,
+          "purity_pct": 97.8,
+          "vac_kpa": 85.6,
+          "temp_c": 64.6,
+          "cond_ms": 1.35,
+          "torque_pct": 0.63,
+          "seed_dose_ml": 500.0,
+          "refract_ok": true
+        }
+      ],
+      "lab_assays": [
+        {
+          "assay_id": "LAB-R1-0750",
+          "sample_ts": "2026-12-07T07:40:00Z",
+          "available_ts": "2026-12-07T08:10:00Z",
+          "apparent_purity_pct": 97.8,
+          "false_grain_lab_score": 0.02,
+          "centrifuge_yield_pct": 61.8
+        }
+      ]
+    }
+  ]
+}

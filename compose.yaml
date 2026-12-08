@@ -1,0 +1,17 @@
+services:
+  sugar-pan-feats:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "22117:8000"
+    environment:
+      SUGAR_PAN_DB_PATH: /app/data/sugar_pan_state.sqlite
+      SUGAR_PAN_POLICY_PATH: /app/configs/vacuum_pan_policy.json
+      SUGAR_PAN_SEED_PATH: /app/configs/brix_contract_seed.json
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 3s
