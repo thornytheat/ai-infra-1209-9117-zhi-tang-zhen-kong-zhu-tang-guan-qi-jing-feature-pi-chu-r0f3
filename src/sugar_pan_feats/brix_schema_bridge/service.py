@@ -25,6 +25,7 @@ class BrixSchemaBridgeService:
         self._config_hash = initial_config_hash
         self._lock = threading.RLock()
         self._cache: dict[tuple[str, str, str], dict[str, Any]] = {}
+        self._lineage_check_cache: dict[tuple[Any, ...], LineageCheckResult] = {}
         self._stats = BridgeCacheStats(active_config_hash=initial_config_hash)
         self._default_lineage: list[FeatureLineageNode] = [
             FeatureLineageNode("massecuite_brix_bx", (), "v3", "brix_input"),
@@ -91,11 +92,39 @@ class BrixSchemaBridgeService:
                 )
         return coerced
 
+    @staticmethod
+    def _lineage_cache_key(nodes: list[FeatureLineageNode | dict[str, Any]] | None) -> tuple[Any, ...]:
+        """Cheap structural signature over raw lineage input (no dataclass
+        coercion on the hot path once the check is memoized)."""
+        if nodes is None:
+            return ("__default_lineage__",)
+        key: list[Any] = []
+        for item in nodes:
+            if isinstance(item, FeatureLineageNode):
+                key.append((item.name, tuple(item.depends_on), item.generation, item.formula_tag))
+            else:
+                key.append(
+                    (
+                        str(item["name"]),
+                        tuple(str(dep) for dep in item.get("depends_on", ())),
+                        str(item.get("generation", "v3")),
+                        str(item.get("formula_tag", "custom")),
+                    )
+                )
+        return tuple(key)
+
     def detect_lineage_cycles(
         self,
         nodes: list[FeatureLineageNode | dict[str, Any]] | None = None,
         raise_on_cycle: bool = False,
     ) -> LineageCheckResult:
+        lineage_key = self._lineage_cache_key(nodes)
+        cached_check = self._lineage_check_cache.get(lineage_key)
+        if cached_check is not None:
+            if raise_on_cycle and not cached_check.acyclic:
+                raise SchemaCycleError(list(cached_check.cycle_path))
+            return cached_check
+
         coerced = self._coerce_lineage(nodes)
         adj: dict[str, tuple[str, ...]] = {n.name: n.depends_on for n in coerced}
         for n in coerced:
@@ -128,21 +157,25 @@ class BrixSchemaBridgeService:
             if state.get(node_name, 0) == 0:
                 found_cycle = dfs(node_name)
                 if found_cycle is not None:
-                    if raise_on_cycle:
-                        raise SchemaCycleError(found_cycle)
-                    return LineageCheckResult(
+                    cycle_result = LineageCheckResult(
                         acyclic=False,
                         topological_order=(),
                         cycle_path=tuple(found_cycle),
                         node_count=len(adj),
                     )
+                    self._lineage_check_cache[lineage_key] = cycle_result
+                    if raise_on_cycle:
+                        raise SchemaCycleError(found_cycle)
+                    return cycle_result
 
-        return LineageCheckResult(
+        ok_result = LineageCheckResult(
             acyclic=True,
             topological_order=tuple(topo),
             cycle_path=(),
             node_count=len(adj),
         )
+        self._lineage_check_cache[lineage_key] = ok_result
+        return ok_result
 
     @staticmethod
     def sucrose_solubility_mass_ratio(temp_c: float) -> float:

@@ -34,3 +34,31 @@
 - `REFRACT_LIVE_OK` / `REFRACT_DROPOUT_ZERO` / `REFRACT_SPIKE_OUT_OF_RANGE` / `REFRACT_STALE_HEARTBEAT` / `REFRACT_TIER2_WINDOW_RECOVERY` / `REFRACT_TIER3_BASELINE_FALLBACK` / `REFRACT_TIER4_EMERGENCY_FLOOR`
 - `IN_DISTRIBUTION` / `OOD_HELMHOLTZ_REJECTED` / `EMPTY_SEQUENCE_MASKED`
 - `DRIFT_OK` / `DRIFT_MODERATE` / `DRIFT_SEVERE` / `BUCKET_EMPTY_REF` / `BUCKET_EMPTY_CUR` / `BUCKET_BOTH_EMPTY` / `SLICE_NO_POSITIVES` / `SLICE_EMPTY`
+
+## 5. 变长跨代微批拼批契约 (`microbatch_framer`)
+
+### 5.1 微批信封
+- 输入载荷为 `{"batches": [MicroBatch, ...]}`（或 `{"micro_batches": [...]}`、裸批次列表、单批 `{"batch_id": ..., "messages": [...]}`）。
+- `MicroBatch`：`batch_id`（缺失时由内容哈希派生 `MB-AUTO-<hash16>`）、可选信封级 `schema_generation/pan_id/pan_type/brix_band`、`messages`（变长原始报文，允许逐条 `pan_id/pan_type/schema_generation/event_ts/event_id` 覆盖信封默认值）、可选 `lab_assays`。
+- 事件去重键：显式 `event_id/message_id` 时为 `<pan_id>::<event_id>`；否则为 `<pan_id>::sha256(canonical([pan_id,event_ts,generation,有序测量字段]))[:24]`。
+- 批次内容哈希：`sha256(canonical_json(整个批次对象))`；同一 `batch_id` 重试且哈希一致记为 `MB_BATCH_DUPLICATE_REPLAY`（`replay_count` 递增），哈希不一致抛出 `MicroBatchConflictError`（HTTP 映射 409 `MICROBATCH_CONTENT_CONFLICT`）。
+
+### 5.2 占位与跨代清洗
+- 占位词表（大小写/空白不敏感）：`""`、`null`、`none`、`nil`、`nan`、`na`、`n/a`、`--`、`-`、`?`、`占位`、`缺失`、`空` 等；数值哨兵 `±999/±9999/±99999/±999999`；非有限浮点。命中即从测量字段中移除并分别输出 `MB_PLACEHOLDER_NULL_STRIPPED` / `MB_PLACEHOLDER_TOKEN_STRIPPED` / `MB_PLACEHOLDER_SENTINEL_STRIPPED` / `MB_PLACEHOLDER_NONFINITE_STRIPPED` / `MB_UNPARSEABLE_VALUE_STRIPPED`。
+- 数值字符串（如 `"80.25"`）按浮点回收；布尔标志（`refract_ok`）保留。
+- 缺失纯度（无 `apparent_purity_pct/purity_pct/sucrose_pol`）或温度（无 `massecuite_temp_c/temp_c/temp_f`）时，按 `pan_type` + `brix_band` 政策基线补 `purity_pct/temp_c`，输出 `MB_PURITY_BASELINE_FALLBACK` / `MB_TEMP_BASELINE_FALLBACK`；锤度缺失/失效仍由 `refract_outage_mux` 三级兜底并携带 `REFRACT_TIER*` 码。
+- 每条报文按自身 `schema_generation` 经 `brix_schema_bridge` 映射到 v3（行内 `_schema_generation` 标记不进入契约指纹），跨代混装计数 `MB_CROSSGEN_PER_MESSAGE`。
+
+### 5.3 按罐重排与确定性成帧
+- 所有事件落 `pan_micro_event`（`PRIMARY KEY(event_key)` + `(pan_id,event_epoch)` 索引），成帧前按 `(event_epoch, event_key)` 排序；切批方式、批次到达顺序与重试次数不影响帧集合。
+- 默认 `checkpoint_mode=pan_run`：每罐一个规范帧，`frame_id = FRM-MB-<pan_id>-<compact(last_event_ts)>`，截止时间取该罐最晚事件，守卫窗口扩展到覆盖整段连续运行（等价单罐连续基线）。
+- 可选 `--cadence-seconds` 窗口模式：按节拍生成截止点，守卫窗口取 `window_seconds`（默认政策 900s），产出多检查点帧。
+- 规范帧仍由既有 `SugarPanEngine.process_frames` -> `SeedpanBatchPackerService.score_samples` 产出，保证批不变性容限 `< 1e-6`。
+
+### 5.4 幂等与可复核
+- `pan_frame_registry(frame_id PRIMARY KEY)` 保存完整帧结果 JSON、`frame_digest`、审计 `seq_no/record_hash` 与贡献批次；重复赛季提交全部命中缓存（`MB_FRAME_REPLAY_CACHED`），不调用成帧、不追加哈希链。
+- 新帧经 SHA-256 哈希链落账（混批路径每桶一个 `BEGIN IMMEDIATE` 批量事务，链结构与逐条落账完全一致）；报告含 `audit_verification`，可经 `cli audit-verify` 与 `audit-export` 复核。
+
+### 5.5 路由裁决与性能门槛
+- `routing=auto|mixed|pan_isolated`：`auto` 在帧数 ≤ 8 时选 `MB_ROUTING_PAN_ISOLATED`（每帧一次既有入口调用，罐区隔离最严格），否则选 `MB_ROUTING_MIXED_LENGTH_BUCKETS`（默认桶 512）。
+- 性能契约（`cli bench`，固定种子 `20261209`，默认 5000 帧 × 均值 5 步、吞吐 min-of-6；内存为独立干净单遍子进程测量）：`throughput_speedup_compact_vs_pan_isolated >= 1.20`；`tracemalloc_peak_ratio_compact_vs_dense <= 0.90` 且 `peak_rss_ratio_compact_vs_dense <= 0.90`；`--strict` 任一门槛不达标退出码 2。参考实测：提速约 1.38x（中位数约 1.34x），`tracemalloc` 比约 0.59，RSS 比约 0.74。

@@ -1,0 +1,230 @@
+{
+  "description": "榨季跨代变长微批：老式折光仪(v1)与新罐锤度表(v3)报文混批、乱序到达、含空占位；同罐事件跨批切分",
+  "season": "2026-12-09_crushing",
+  "lab_assays": [
+    {
+      "assay_id": "LAB-A1-0745-MB",
+      "pan_id": "PAN-A1",
+      "sample_ts": "2026-12-09T07:30:00Z",
+      "available_ts": "2026-12-09T07:58:00Z",
+      "apparent_purity_pct": 85.9,
+      "false_grain_lab_score": 0.04,
+      "centrifuge_yield_pct": 54.2
+    }
+  ],
+  "micro_batches": [
+    {
+      "batch_id": "MB-SEASON-0003",
+      "received_at": "2026-12-09T08:20:05Z",
+      "messages": [
+        {
+          "event_ts": "2026-12-09T08:12:00Z",
+          "pan_id": "PAN-C1",
+          "pan_type": "C_MASSECUITE",
+          "brix_band": "mid",
+          "schema_generation": "v3",
+          "massecuite_brix_bx": 84.2,
+          "apparent_purity_pct": 59.9,
+          "vacuum_kpa": 84.1,
+          "massecuite_temp_c": 70.8,
+          "conductivity_ms_cm": 2.31,
+          "supersat_ratio": 1.16,
+          "agitator_load_ratio": 0.61,
+          "refract_ok": true
+        },
+        {
+          "event_ts": "2026-12-09T08:14:00Z",
+          "pan_id": "PAN-C1",
+          "pan_type": "C_MASSECUITE",
+          "brix_band": "mid",
+          "schema_generation": "v3",
+          "massecuite_brix_bx": 84.7,
+          "apparent_purity_pct": 59.7,
+          "vacuum_kpa": 84.3,
+          "massecuite_temp_c": 71.0,
+          "conductivity_ms_cm": 2.24,
+          "supersat_ratio": 1.20,
+          "agitator_load_ratio": 0.63,
+          "refract_ok": true
+        }
+      ]
+    },
+    {
+      "batch_id": "MB-SEASON-0001",
+      "received_at": "2026-12-09T08:05:12Z",
+      "messages": [
+        {
+          "event_ts": "2026-12-09T08:05:00Z",
+          "pan_id": "PAN-A1",
+          "pan_type": "A_MASSECUITE",
+          "brix_band": "mid",
+          "schema_generation": "v1",
+          "refract_index": 1.4718,
+          "sucrose_pol": 67.8,
+          "pan_vac_mmhg": 630.0,
+          "temp_f": 150.8,
+          "cond_us_cm": 2450.0,
+          "motor_amps": 42.0,
+          "rated_amps": 70.0,
+          "seed_grams": 540.0,
+          "refract_ok": true
+        },
+        {
+          "event_ts": "2026-12-09T08:10:00Z",
+          "pan_id": "PAN-A1",
+          "pan_type": "A_MASSECUITE",
+          "brix_band": "mid",
+          "schema_generation": "v1",
+          "refract_index": 1.4728,
+          "sucrose_pol": 68.1,
+          "pan_vac_mmhg": 634.0,
+          "temp_f": 151.7,
+          "cond_us_cm": 2280.0,
+          "motor_amps": 44.8,
+          "rated_amps": 70.0,
+          "seed_grams": 540.0,
+          "refract_ok": true
+        }
+      ]
+    },
+    {
+      "batch_id": "MB-SEASON-0004",
+      "received_at": "2026-12-09T08:22:40Z",
+      "messages": [
+        {
+          "event_ts": "2026-12-09T08:16:00Z",
+          "pan_id": "PAN-B2",
+          "pan_type": "B_MASSECUITE",
+          "brix_band": "mid",
+          "schema_generation": "v2",
+          "brix_pct": 80.9,
+          "purity_pct": 72.8,
+          "vac_kpa": 83.6,
+          "temp_c": 68.1,
+          "cond_ms": 2.42,
+          "torque_pct": 0.62,
+          "seed_dose_ml": 520.0,
+          "refract_ok": true
+        },
+        {
+          "event_ts": "2026-12-09T08:18:00Z",
+          "pan_id": "PAN-B2",
+          "pan_type": "B_MASSECUITE",
+          "brix_band": "mid",
+          "schema_generation": "v2",
+          "brix_pct": "",
+          "purity_pct": 72.6,
+          "vac_kpa": 83.8,
+          "temp_c": 68.3,
+          "cond_ms": "NA",
+          "torque_pct": 0.64,
+          "seed_dose_ml": 520.0,
+          "refract_ok": true
+        },
+        {
+          "event_ts": "2026-12-09T08:20:00Z",
+          "pan_id": "PAN-B2",
+          "pan_type": "B_MASSECUITE",
+          "brix_band": "mid",
+          "schema_generation": "v3",
+          "massecuite_brix_bx": 81.6,
+          "apparent_purity_pct": 72.4,
+          "vacuum_kpa": 84.0,
+          "massecuite_temp_c": 68.5,
+          "conductivity_ms_cm": 2.31,
+          "supersat_ratio": 1.21,
+          "agitator_load_ratio": 0.66,
+          "refract_ok": true
+        }
+      ]
+    },
+    {
+      "batch_id": "MB-SEASON-0002",
+      "received_at": "2026-12-09T08:15:55Z",
+      "messages": [
+        {
+          "event_ts": "2026-12-09T08:14:30Z",
+          "pan_id": "PAN-A1",
+          "pan_type": "A_MASSECUITE",
+          "brix_band": "mid",
+          "schema_generation": "v1",
+          "refract_index": 1.4736,
+          "sucrose_pol": 68.5,
+          "pan_vac_mmhg": 636.0,
+          "temp_f": 152.2,
+          "cond_us_cm": 2120.0,
+          "motor_amps": 46.9,
+          "rated_amps": 70.0,
+          "seed_grams": 560.0,
+          "refract_ok": true
+        },
+        {
+          "event_ts": "2026-12-09T08:15:00Z",
+          "pan_id": "PAN-R1",
+          "pan_type": "REFINERY_WHITE",
+          "brix_band": "mid",
+          "schema_generation": "v2",
+          "brix_pct": 77.2,
+          "purity_pct": 97.9,
+          "vac_kpa": 85.2,
+          "temp_c": 64.2,
+          "cond_ms": 1.42,
+          "torque_pct": 0.58,
+          "seed_dose_ml": 480.0,
+          "refract_ok": true
+        }
+      ]
+    },
+    {
+      "batch_id": "MB-SEASON-0005",
+      "received_at": "2026-12-09T08:24:10Z",
+      "messages": [
+        {
+          "event_ts": "2026-12-09T08:19:20Z",
+          "pan_id": "PAN-R1",
+          "pan_type": "REFINERY_WHITE",
+          "brix_band": "mid",
+          "schema_generation": "v2",
+          "brix_pct": 78.1,
+          "purity_pct": 97.8,
+          "vac_kpa": 85.6,
+          "temp_c": 64.6,
+          "cond_ms": 1.35,
+          "torque_pct": 0.63,
+          "seed_dose_ml": 500.0,
+          "refract_ok": true
+        },
+        {
+          "event_ts": "2026-12-09T08:21:00Z",
+          "pan_id": "PAN-C1",
+          "pan_type": "C_MASSECUITE",
+          "brix_band": "mid",
+          "schema_generation": "v3",
+          "massecuite_brix_bx": -999.0,
+          "apparent_purity_pct": null,
+          "vacuum_kpa": 84.5,
+          "massecuite_temp_c": 71.2,
+          "conductivity_ms_cm": 2.18,
+          "supersat_ratio": null,
+          "agitator_load_ratio": 0.65,
+          "refract_ok": false
+        },
+        {
+          "event_ts": "2026-12-09T08:23:00Z",
+          "pan_id": "PAN-C1",
+          "pan_type": "C_MASSECUITE",
+          "brix_band": "mid",
+          "schema_generation": "v3",
+          "massecuite_brix_bx": 85.1,
+          "apparent_purity_pct": 59.5,
+          "vacuum_kpa": 84.6,
+          "massecuite_temp_c": 71.4,
+          "conductivity_ms_cm": 2.12,
+          "supersat_ratio": 1.24,
+          "agitator_load_ratio": 0.67,
+          "refract_ok": true
+        }
+      ]
+    }
+  ]
+}

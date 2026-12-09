@@ -8,6 +8,7 @@ from typing import Any
 
 from sugar_pan_feats.brix_schema_bridge.service import BrixSchemaBridgeService
 from sugar_pan_feats.crystal_drift_probe.service import CrystalDriftProbeService
+from sugar_pan_feats.microbatch_framer.service import MicroBatchFramerService
 from sugar_pan_feats.pan_feat_audit.service import PanFeatAuditService
 from sugar_pan_feats.pan_stream_guard.service import PanStreamGuardService
 from sugar_pan_feats.refract_outage_mux.service import RefractOutageMuxService
@@ -94,6 +95,9 @@ class SugarPanEngine:
             reason=str(self.seed_config.get("reason", "initial_seed")),
         )
 
+        # Variable-length cross-generation micro-batch merge framing entry.
+        self.microbatch = MicroBatchFramerService(self)
+
     @staticmethod
     def _load_json(path: Path) -> dict[str, Any]:
         if not path.is_file():
@@ -107,6 +111,8 @@ class SugarPanEngine:
         self,
         frames: list[dict[str, Any]],
         pad_to: int | None = None,
+        kernel: str = "compact",
+        audit_batch: bool = False,
     ) -> dict[str, Any]:
         contract = self.contract_vault.get_active_contract(self.contract_key)
         cfg_hash = contract.config_hash
@@ -125,6 +131,11 @@ class SugarPanEngine:
                 lab_assays=list(frame_spec.get("lab_assays", [])),
                 brix_band=str(frame_spec.get("brix_band", "mid")),
                 schema_generation=str(frame_spec.get("schema_generation", "v3")),
+                window_seconds=(
+                    int(frame_spec["window_seconds"])
+                    if frame_spec.get("window_seconds") is not None
+                    else None
+                ),
             )
 
             step_vectors: list[dict[str, float]] = []
@@ -142,9 +153,13 @@ class SugarPanEngine:
                     recent_window=recent_slice,
                     config_hash=cfg_hash,
                 )
+                # Micro-batch frames may mix generations message-by-message; the
+                # private ``_schema_generation`` marker is stripped by the bridge
+                # fingerprint and defaults to the frame-level generation.
+                row_generation = str(row.get("_schema_generation") or guarded.schema_generation)
                 bridged = self.schema_bridge.bridge_to_v3(
                     raw_record=row,
-                    source_generation=guarded.schema_generation,
+                    source_generation=row_generation,
                     resolved_brix_override=mux_res.resolved_brix_bx,
                     purity_override=guarded.historical_purity_pct,
                     lineage_nodes=lineage_nodes,
@@ -174,8 +189,12 @@ class SugarPanEngine:
                 }
             )
 
-        batch_report = self.batch_packer.score_samples(sequence_samples, pad_to=pad_to)
+        batch_report = self.batch_packer.score_samples(
+            sequence_samples, pad_to=pad_to, kernel=kernel
+        )
         results: list[dict[str, Any]] = []
+        audit_requests: list[dict[str, Any]] = []
+        feature_digests: list[str] = []
 
         for art, pred in zip(frame_artifacts, batch_report.predictions):
             guarded = art["guarded"]
@@ -185,16 +204,35 @@ class SugarPanEngine:
 
             feat_json = json.dumps(bridged.features, sort_keys=True, separators=(",", ":"))
             feat_digest = hashlib.sha256(feat_json.encode("utf-8")).hexdigest()[:16]
-            audit_entry = self.feat_audit.record_frame_provenance(
-                frame_id=guarded.frame_id,
-                pan_id=guarded.pan_id,
-                config_hash=cfg_hash,
-                fallback_tier=mux.fallback_tier,
-                degradation_codes=mux.degradation_codes,
-                recommended_action=pred.recommended_action,
-                is_ood=pred.is_ood,
-                feature_digest=feat_digest,
+            feature_digests.append(feat_digest)
+            audit_requests.append(
+                {
+                    "frame_id": guarded.frame_id,
+                    "pan_id": guarded.pan_id,
+                    "config_hash": cfg_hash,
+                    "fallback_tier": mux.fallback_tier,
+                    "degradation_codes": mux.degradation_codes,
+                    "recommended_action": pred.recommended_action,
+                    "is_ood": pred.is_ood,
+                    "feature_digest": feat_digest,
+                }
             )
+
+        audit_entries_by_frame: dict[str, Any] = {}
+        if audit_batch and audit_requests:
+            batch_entries = self.feat_audit.record_frame_provenance_batch(audit_requests)
+            audit_entries_by_frame = {entry.frame_id: entry for entry in batch_entries}
+        else:
+            for req in audit_requests:
+                entry = self.feat_audit.record_frame_provenance(**req)
+                audit_entries_by_frame[req["frame_id"]] = entry
+
+        for art, pred, feat_digest in zip(frame_artifacts, batch_report.predictions, feature_digests):
+            guarded = art["guarded"]
+            mux = art["mux"]
+            bridged = art["bridged"]
+            std_vec = art["standardized"]
+            audit_entry = audit_entries_by_frame[guarded.frame_id]
             results.append(
                 {
                     "frame_id": guarded.frame_id,
@@ -206,6 +244,7 @@ class SugarPanEngine:
                     "bridged_v3": bridged.to_dict(),
                     "standardized": std_vec.to_dict(),
                     "prediction": pred.to_dict(),
+                    "feature_digest": feat_digest,
                     "audit_seq_no": audit_entry.seq_no,
                     "audit_record_hash": audit_entry.record_hash,
                 }
@@ -217,6 +256,8 @@ class SugarPanEngine:
             "batch_size": batch_report.batch_size,
             "max_seq_len": batch_report.max_seq_len,
             "ood_rejected_count": batch_report.ood_rejected_count,
+            "kernel": kernel,
+            "audit_mode": "batch" if audit_batch else "per_frame",
             "results": results,
             "storage": self.store.storage_status(),
         }
@@ -297,6 +338,42 @@ class SugarPanEngine:
         if "frames" in payload:
             return self.process_frames(list(payload["frames"]))
         return self.evaluate_drift(payload)
+
+    def process_microbatch_payload(
+        self,
+        payload: Any,
+        *,
+        routing: str = "auto",
+        kernel: str = "compact",
+        bulk_audit: bool = True,
+        bucket_size: int = MicroBatchFramerService.BUCKET_SIZE_DEFAULT,
+        window_seconds: int | None = None,
+        checkpoint_cadence_seconds: int | None = None,
+        lab_assays: list[dict[str, Any]] | None = None,
+    ) -> dict[str, Any]:
+        """Idempotent variable-length cross-generation micro-batch framing entry."""
+        if lab_assays is None and isinstance(payload, dict):
+            lab_assays = payload.get("lab_assays")
+        report = self.microbatch.frame_season(
+            payload,
+            routing=routing,
+            kernel=kernel,
+            bulk_audit=bulk_audit,
+            bucket_size=bucket_size,
+            window_seconds=window_seconds,
+            checkpoint_cadence_seconds=checkpoint_cadence_seconds,
+            lab_assays=list(lab_assays) if lab_assays else None,
+        )
+        return report.to_dict()
+
+    def run_microbatch_file(self, input_path: str | Path) -> dict[str, Any]:
+        path = Path(input_path)
+        if not path.is_absolute() and not path.exists():
+            candidate = _project_root() / "sample_data" / input_path
+            if candidate.exists():
+                path = candidate
+        payload = self._load_json(path)
+        return self.process_microbatch_payload(payload)
 
     def health_summary(self) -> dict[str, Any]:
         contract = self.contract_vault.get_active_contract(self.contract_key)

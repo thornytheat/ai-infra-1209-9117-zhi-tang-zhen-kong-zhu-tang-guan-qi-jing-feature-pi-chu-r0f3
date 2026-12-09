@@ -9,6 +9,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from sugar_pan_feats.brix_schema_bridge.contracts import SchemaCycleError
+from sugar_pan_feats.microbatch_framer.contracts import MicroBatchConflictError
 from sugar_pan_feats.pipeline import SugarPanEngine
 from sugar_pan_feats.sugar_contract_vault.contracts import OptimisticLockConflictError
 
@@ -20,6 +21,7 @@ ROUTE_CATALOG: list[dict[str, str]] = [
     {"method": "POST", "path": "/api/contracts/publish", "summary": "Publish contract upgrade with expected_version lock"},
     {"method": "POST", "path": "/api/contracts/rollback", "summary": "Rollback contract to historical version"},
     {"method": "POST", "path": "/api/frames/process", "summary": "Process single/batch vacuum pan frames end-to-end"},
+    {"method": "POST", "path": "/api/microbatches/ingest", "summary": "Idempotent variable-length cross-generation micro-batch merge framing"},
     {"method": "POST", "path": "/api/schema/check-dag", "summary": "Check feature lineage DAG for dependency cycles"},
     {"method": "POST", "path": "/api/drift/evaluate", "summary": "Run offline PSI/KS drift and slice evaluation"},
     {"method": "GET", "path": "/api/audit/verify", "summary": "Verify SHA-256 provenance hash chain integrity"},
@@ -136,6 +138,27 @@ class SugarPanRequestHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.OK, res)
                 return
 
+            if path == "/api/microbatches/ingest":
+                payload = body.get("payload", body)
+                res = engine.process_microbatch_payload(
+                    payload,
+                    routing=str(body.get("routing", "auto")),
+                    kernel=str(body.get("kernel", "compact")),
+                    bulk_audit=bool(body.get("bulk_audit", True)),
+                    window_seconds=(
+                        int(body["window_seconds"])
+                        if body.get("window_seconds") is not None
+                        else None
+                    ),
+                    checkpoint_cadence_seconds=(
+                        int(body["checkpoint_cadence_seconds"])
+                        if body.get("checkpoint_cadence_seconds") is not None
+                        else None
+                    ),
+                )
+                self._send_json(HTTPStatus.OK, res)
+                return
+
             if path == "/api/schema/check-dag":
                 nodes = body.get("nodes")
                 check = engine.schema_bridge.detect_lineage_cycles(nodes, raise_on_cycle=False)
@@ -190,6 +213,17 @@ class SugarPanRequestHandler(BaseHTTPRequestHandler):
             self._send_json(
                 HTTPStatus.UNPROCESSABLE_ENTITY,
                 {"error": "SCHEMA_LINEAGE_CYCLE", "cycle_path": exc.cycle_path, "detail": str(exc)},
+            )
+        except MicroBatchConflictError as exc:
+            self._send_json(
+                HTTPStatus.CONFLICT,
+                {
+                    "error": exc.error_code,
+                    "detail": str(exc),
+                    "batch_id": exc.batch_id,
+                    "existing_hash": exc.existing_hash,
+                    "incoming_hash": exc.incoming_hash,
+                },
             )
         except (KeyError, ValueError) as exc:
             self._send_json(HTTPStatus.BAD_REQUEST, {"error": "BAD_REQUEST", "detail": str(exc)})

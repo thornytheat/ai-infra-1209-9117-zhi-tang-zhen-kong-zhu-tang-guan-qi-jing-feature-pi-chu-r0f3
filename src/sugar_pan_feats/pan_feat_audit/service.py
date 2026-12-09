@@ -171,6 +171,119 @@ class PanFeatAuditService:
             payload=payload,
         )
 
+    def record_frame_provenance_batch(
+        self,
+        requests: list[dict[str, Any]],
+    ) -> list[ProvenanceAuditEntry]:
+        """Append many frame provenance entries as one hash-chained batch.
+
+        The chain math is identical to calling ``record_frame_provenance``
+        sequentially in list order; only the SQLite transaction boundary is
+        amortized (one ``BEGIN IMMEDIATE`` instead of one per frame).
+        """
+        if not requests:
+            return []
+
+        prepared: list[tuple[str, str, str, dict[str, Any]]] = []
+        for req in requests:
+            payload = {
+                "event_kind": AUDIT_FRAME_PROVENANCE,
+                "fallback_tier": str(req["fallback_tier"]),
+                "degradation_codes": list(req.get("degradation_codes", [])),
+                "recommended_action": str(req["recommended_action"]),
+                "is_ood": bool(req["is_ood"]),
+                "feature_digest": str(req["feature_digest"]),
+            }
+            prepared.append(
+                (str(req["frame_id"]), str(req["pan_id"]), str(req["config_hash"]), payload)
+            )
+
+        with self._lock:
+            if self._store is not None:
+                def _tx(conn: sqlite3.Connection) -> list[ProvenanceAuditEntry]:
+                    last = conn.execute(
+                        "SELECT seq_no, record_hash FROM pan_provenance_chain ORDER BY seq_no DESC LIMIT 1;"
+                    ).fetchone()
+                    next_seq = (int(last["seq_no"]) + 1) if last is not None else 1
+                    prev_hash = str(last["record_hash"]) if last is not None else GENESIS_HASH
+                    entries: list[ProvenanceAuditEntry] = []
+                    for frame_id, pan_id, config_hash, payload in prepared:
+                        created_at = _utc_now()
+                        payload_json = self.canonical_json(payload)
+                        rec_hash = self.compute_record_hash(
+                            seq_no=next_seq,
+                            prev_hash=prev_hash,
+                            config_hash=config_hash,
+                            frame_id=frame_id,
+                            pan_id=pan_id,
+                            payload_json=payload_json,
+                        )
+                        conn.execute(
+                            """
+                            INSERT INTO pan_provenance_chain (
+                                seq_no, frame_id, pan_id, config_hash, prev_hash,
+                                record_hash, payload_json, created_at
+                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+                            """,
+                            (
+                                next_seq,
+                                frame_id,
+                                pan_id,
+                                config_hash,
+                                prev_hash,
+                                rec_hash,
+                                payload_json,
+                                created_at,
+                            ),
+                        )
+                        entries.append(
+                            ProvenanceAuditEntry(
+                                seq_no=next_seq,
+                                frame_id=frame_id,
+                                pan_id=pan_id,
+                                config_hash=config_hash,
+                                prev_hash=prev_hash,
+                                record_hash=rec_hash,
+                                payload=dict(payload),
+                                created_at=created_at,
+                            )
+                        )
+                        prev_hash = rec_hash
+                        next_seq += 1
+                    return entries
+
+                return self._store.run_immediate_tx(_tx)
+
+            entries = []
+            next_seq = len(self._memory_entries) + 1
+            prev_hash = self._memory_entries[-1].record_hash if self._memory_entries else GENESIS_HASH
+            for frame_id, pan_id, config_hash, payload in prepared:
+                created_at = _utc_now()
+                payload_json = self.canonical_json(payload)
+                rec_hash = self.compute_record_hash(
+                    seq_no=next_seq,
+                    prev_hash=prev_hash,
+                    config_hash=config_hash,
+                    frame_id=frame_id,
+                    pan_id=pan_id,
+                    payload_json=payload_json,
+                )
+                entry = ProvenanceAuditEntry(
+                    seq_no=next_seq,
+                    frame_id=frame_id,
+                    pan_id=pan_id,
+                    config_hash=config_hash,
+                    prev_hash=prev_hash,
+                    record_hash=rec_hash,
+                    payload=dict(payload),
+                    created_at=created_at,
+                )
+                self._memory_entries.append(entry)
+                entries.append(entry)
+                prev_hash = rec_hash
+                next_seq += 1
+            return entries
+
     def on_config_invalidated(self, old_hash: str, new_hash: str) -> ProvenanceAuditEntry:
         """Record contract hash transition and mark old config_hash as superseded."""
         with self._lock:
